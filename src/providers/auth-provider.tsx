@@ -8,8 +8,10 @@ import React, {
   useState,
 } from 'react';
 import {
+  GoogleAuthProvider,
   onAuthStateChanged,
   signInWithEmailAndPassword,
+  signInWithPopup,
   signOut as firebaseSignOut,
   type User as FirebaseUser,
 } from 'firebase/auth';
@@ -22,6 +24,16 @@ interface OperationalAccess {
   reason?: string;
 }
 
+export interface SessionData {
+  user: UserProfile;
+  restaurant: Restaurant | null;
+  operationalAccess: OperationalAccess;
+}
+
+export type GoogleSignInResult =
+  | ({ needsRegistration: false } & SessionData)
+  | { needsRegistration: true; firebaseUser: FirebaseUser };
+
 interface AuthContextValue {
   firebaseUser: FirebaseUser | null;
   user: UserProfile | null;
@@ -30,11 +42,8 @@ interface AuthContextValue {
   loading: boolean;
   configured: boolean;
   error: string | null;
-  signIn: (email: string, password: string) => Promise<{
-    user: UserProfile;
-    restaurant: Restaurant | null;
-    operationalAccess: OperationalAccess;
-  }>;
+  signIn: (email: string, password: string) => Promise<SessionData>;
+  signInWithGoogle: () => Promise<GoogleSignInResult>;
   signOut: () => Promise<void>;
   refreshSession: () => Promise<void>;
 }
@@ -72,26 +81,30 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   const configured = isFirebaseConfigured();
 
-  const fetchBackendSession = useCallback(async (fbUser: FirebaseUser) => {
-    const token = await fbUser.getIdToken();
-    const res = await fetch('/api/auth/session', {
-      headers: { Authorization: `Bearer ${token}` },
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      throw new Error(data.error || 'Failed to load user session.');
-    }
-    setUser(data.user as UserProfile);
-    setRestaurant((data.restaurant as Restaurant | null) ?? null);
-    setOperationalAccess(
-      (data.operationalAccess as OperationalAccess) ?? { allowed: true }
-    );
-    return data as {
-      user: UserProfile;
-      restaurant: Restaurant | null;
-      operationalAccess: OperationalAccess;
-    };
-  }, []);
+  const fetchBackendSession = useCallback(
+    async (fbUser: FirebaseUser): Promise<SessionData | null> => {
+      const token = await fbUser.getIdToken();
+      const res = await fetch('/api/auth/session', {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        if (res.status === 404 && data.code === 'USER_PROFILE_MISSING') {
+          setUser(null);
+          setRestaurant(null);
+          return null;
+        }
+        throw new Error(data.error || 'Failed to load user session.');
+      }
+      setUser(data.user as UserProfile);
+      setRestaurant((data.restaurant as Restaurant | null) ?? null);
+      setOperationalAccess(
+        (data.operationalAccess as OperationalAccess) ?? { allowed: true }
+      );
+      return data as SessionData;
+    },
+    []
+  );
 
   useEffect(() => {
     if (!configured) {
@@ -129,6 +142,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const auth = getFirebaseAuth();
       const cred = await signInWithEmailAndPassword(auth, email, password);
       const data = await fetchBackendSession(cred.user);
+      if (!data) {
+        throw new Error('User profile does not exist.');
+      }
       if (!data.user.active) {
         await firebaseSignOut(auth);
         throw new Error('Your account has been disabled by your administrator.');
@@ -137,6 +153,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     },
     [fetchBackendSession]
   );
+
+  const signInWithGoogle = useCallback(async (): Promise<GoogleSignInResult> => {
+    const auth = getFirebaseAuth();
+    const provider = new GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: 'select_account' });
+    const cred = await signInWithPopup(auth, provider);
+    const data = await fetchBackendSession(cred.user);
+    if (!data) {
+      return { needsRegistration: true, firebaseUser: cred.user };
+    }
+    if (!data.user.active) {
+      await firebaseSignOut(auth);
+      throw new Error('Your account has been disabled by your administrator.');
+    }
+    return { needsRegistration: false, ...data };
+  }, [fetchBackendSession]);
 
   const signOut = useCallback(async () => {
     if (!configured) return;
@@ -164,6 +196,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         configured,
         error,
         signIn,
+        signInWithGoogle,
         signOut,
         refreshSession,
       }}

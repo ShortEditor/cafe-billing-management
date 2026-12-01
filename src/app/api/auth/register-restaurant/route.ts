@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminAuth, getAdminDb } from '@/lib/firebase/admin';
-import { handleApiError, ApiError } from '@/lib/server/auth';
+import { extractBearerToken, handleApiError, ApiError } from '@/lib/server/auth';
 import { enforceRateLimit } from '@/lib/server/rate-limit';
 import { writePlatformAuditLog, writeRestaurantAuditLog } from '@/lib/server/audit';
 import { registerRestaurantSchema } from '@/lib/validators';
@@ -21,15 +21,38 @@ export async function POST(request: NextRequest) {
     }
 
     const data = parsed.data;
-    if (!data.password) {
-      throw new ApiError(400, 'PASSWORD_REQUIRED', 'Password is required.');
-    }
-
     const auth = getAdminAuth();
     const db = getAdminDb();
+    const bearerToken = extractBearerToken(request);
 
-    let createdUid: string | null = null;
-    try {
+    let uid: string;
+    let createdNewAuthUser = false;
+    let resolvedEmail = data.email;
+
+    if (bearerToken) {
+      // Google / OAuth-authenticated registration flow
+      let decoded;
+      try {
+        decoded = await auth.verifyIdToken(bearerToken, true);
+      } catch {
+        throw new ApiError(401, 'INVALID_TOKEN', 'Invalid Google authentication session.');
+      }
+      uid = decoded.uid;
+      resolvedEmail = decoded.email || data.email;
+
+      const existingProfile = await db.collection('users').doc(uid).get();
+      if (existingProfile.exists) {
+        throw new ApiError(
+          409,
+          'ALREADY_REGISTERED',
+          'This account is already linked to a CafeFlow profile.'
+        );
+      }
+    } else {
+      if (!data.password) {
+        throw new ApiError(400, 'PASSWORD_REQUIRED', 'Password is required.');
+      }
+
       const existing = await auth.getUserByEmail(data.email).catch(() => null);
       if (existing) {
         throw new ApiError(
@@ -45,8 +68,11 @@ export async function POST(request: NextRequest) {
         displayName: data.ownerName,
         disabled: false,
       });
-      createdUid = authUser.uid;
+      uid = authUser.uid;
+      createdNewAuthUser = true;
+    }
 
+    try {
       const settingsSnap = await db.collection('platformSettings').doc('default').get();
       const platformSettings = settingsSnap.exists
         ? (settingsSnap.data() as PlatformSettings)
@@ -57,7 +83,7 @@ export async function POST(request: NextRequest) {
       const restaurantRef = db.collection('restaurants').doc();
       const restaurantId = restaurantRef.id;
 
-      await auth.setCustomUserClaims(createdUid, {
+      await auth.setCustomUserClaims(uid, {
         role: 'restaurant_admin',
         restaurantId,
       });
@@ -65,9 +91,9 @@ export async function POST(request: NextRequest) {
       const restaurant: Restaurant = {
         restaurantId,
         restaurantName: data.restaurantName,
-        ownerUid: createdUid,
+        ownerUid: uid,
         ownerName: data.ownerName,
-        email: data.email,
+        email: resolvedEmail,
         phone: data.phone,
         address: data.address,
         logoUrl: data.logoUrl ?? null,
@@ -90,9 +116,9 @@ export async function POST(request: NextRequest) {
       };
 
       const userProfile: UserProfile = {
-        uid: createdUid,
+        uid,
         name: data.ownerName,
-        email: data.email,
+        email: resolvedEmail,
         phone: data.phone,
         role: 'restaurant_admin',
         restaurantId,
@@ -102,9 +128,9 @@ export async function POST(request: NextRequest) {
       };
 
       const staffDoc: StaffMember = {
-        uid: createdUid,
+        uid,
         name: data.ownerName,
-        email: data.email,
+        email: resolvedEmail,
         phone: data.phone,
         role: 'restaurant_admin',
         active: true,
@@ -114,13 +140,13 @@ export async function POST(request: NextRequest) {
 
       const batch = db.batch();
       batch.set(restaurantRef, restaurant);
-      batch.set(db.collection('users').doc(createdUid), userProfile);
-      batch.set(restaurantRef.collection('staff').doc(createdUid), staffDoc);
+      batch.set(db.collection('users').doc(uid), userProfile);
+      batch.set(restaurantRef.collection('staff').doc(uid), staffDoc);
       await batch.commit();
 
       await Promise.all([
         writePlatformAuditLog({
-          actorUid: createdUid,
+          actorUid: uid,
           actorRole: 'public',
           actorName: data.ownerName,
           action: 'RESTAURANT_REGISTERED',
@@ -128,12 +154,13 @@ export async function POST(request: NextRequest) {
           entityId: restaurantId,
           details: {
             restaurantName: data.restaurantName,
-            email: data.email,
+            email: resolvedEmail,
+            authMethod: bearerToken ? 'google' : 'email_password',
             autoApproved: autoApprove,
           },
         }),
         writeRestaurantAuditLog(restaurantId, {
-          actorUid: createdUid,
+          actorUid: uid,
           actorRole: 'restaurant_admin',
           actorName: data.ownerName,
           action: 'RESTAURANT_REGISTERED',
@@ -146,7 +173,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         {
           restaurantId,
-          uid: createdUid,
+          uid,
           status: restaurant.status,
           message: autoApprove
             ? 'Restaurant registered and activated.'
@@ -155,8 +182,8 @@ export async function POST(request: NextRequest) {
         { status: 201 }
       );
     } catch (innerError) {
-      if (createdUid) {
-        await auth.deleteUser(createdUid).catch(() => {});
+      if (createdNewAuthUser) {
+        await auth.deleteUser(uid).catch(() => {});
       }
       throw innerError;
     }

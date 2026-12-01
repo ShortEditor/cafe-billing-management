@@ -1,4 +1,5 @@
-import 'dotenv/config';
+import fs from 'node:fs';
+import path from 'node:path';
 import { getAdminAuth, getAdminDb } from '../src/lib/firebase/admin';
 import type {
   MenuCategory,
@@ -9,6 +10,32 @@ import type {
   StaffMember,
   UserProfile,
 } from '../src/types';
+
+function loadEnvFile(filename: string) {
+  const fullPath = path.resolve(process.cwd(), filename);
+  if (!fs.existsSync(fullPath)) return;
+  const content = fs.readFileSync(fullPath, 'utf8');
+  for (const rawLine of content.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith('#')) continue;
+    const eqIdx = line.indexOf('=');
+    if (eqIdx <= 0) continue;
+    const key = line.slice(0, eqIdx).trim();
+    let val = line.slice(eqIdx + 1).trim();
+    if (
+      (val.startsWith('"') && val.endsWith('"')) ||
+      (val.startsWith("'") && val.endsWith("'"))
+    ) {
+      val = val.slice(1, -1);
+    }
+    if (!process.env[key]) {
+      process.env[key] = val;
+    }
+  }
+}
+
+loadEnvFile('.env');
+loadEnvFile('.env.local');
 
 async function seed() {
   const auth = getAdminAuth();
@@ -57,7 +84,6 @@ async function seed() {
     .doc('default')
     .set(platformSettings, { merge: true });
 
-  // Seed a demo restaurant
   const demoRestId = 'demo-roast-house';
   const ownerEmail = 'owner@roasthouse.demo';
   let ownerUser = await auth.getUserByEmail(ownerEmail).catch(() => null);
@@ -136,7 +162,6 @@ async function seed() {
       { merge: true }
     );
 
-  // Sample categories & items
   const coffeeCat: MenuCategory = {
     categoryId: 'cat-coffee',
     name: 'Specialty Coffee',
