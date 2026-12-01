@@ -10,7 +10,7 @@ export async function PATCH(
 ) {
   try {
     const ctx = await requireAuthContext(request, {
-      allowedRoles: ['restaurant_admin', 'cashier', 'captain'],
+      allowedRoles: ['super_admin', 'restaurant_admin', 'cashier', 'captain'],
       requireOperationalRestaurant: true,
     });
     const restaurantId = ctx.user.restaurantId!;
@@ -18,7 +18,7 @@ export async function PATCH(
     const body = await request.json();
 
     const parsed =
-      ctx.user.role === 'restaurant_admin'
+      ctx.user.role === 'restaurant_admin' || ctx.user.role === 'super_admin'
         ? tableSchema.partial().safeParse(body)
         : tableSchema.pick({ status: true }).safeParse(body);
 
@@ -66,7 +66,7 @@ export async function DELETE(
 ) {
   try {
     const ctx = await requireAuthContext(request, {
-      allowedRoles: ['restaurant_admin'],
+      allowedRoles: ['super_admin', 'restaurant_admin'],
       requireOperationalRestaurant: true,
     });
     const restaurantId = ctx.user.restaurantId!;

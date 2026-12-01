@@ -29,7 +29,7 @@ export default function AdminAuditLogsPage() {
   });
 
   return (
-    <RoleGuard allowedRoles={['restaurant_admin']}>
+    <RoleGuard allowedRoles={['super_admin', 'restaurant_admin']}>
       <AppShell title="Restaurant Audit Logs">
         <Card>
           <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">

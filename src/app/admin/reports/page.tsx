@@ -67,7 +67,7 @@ export default function AdminReportsPage() {
   const summary = data?.summary;
 
   return (
-    <RoleGuard allowedRoles={['restaurant_admin']}>
+    <RoleGuard allowedRoles={['super_admin', 'restaurant_admin']}>
       <AppShell title="Reports & Analytics">
         <div className="space-y-6">
           <div className="flex flex-wrap items-center gap-2">

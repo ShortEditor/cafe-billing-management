@@ -103,7 +103,7 @@ export default function TablesManagementPage() {
   }
 
   return (
-    <RoleGuard allowedRoles={['restaurant_admin']}>
+    <RoleGuard allowedRoles={['super_admin', 'restaurant_admin']}>
       <AppShell title="Table Management">
         <div className="space-y-4">
           <div className="flex justify-between items-center">

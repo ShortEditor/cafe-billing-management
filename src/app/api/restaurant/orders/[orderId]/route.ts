@@ -17,7 +17,7 @@ export async function PATCH(
 ) {
   try {
     const ctx = await requireAuthContext(request, {
-      allowedRoles: ['restaurant_admin', 'cashier'],
+      allowedRoles: ['super_admin', 'restaurant_admin', 'cashier'],
       requireOperationalRestaurant: true,
     });
     const restaurantId = ctx.user.restaurantId!;
@@ -159,7 +159,8 @@ export async function PATCH(
     if (
       existingOrder.orderStatus !== 'draft' &&
       ctx.restaurant?.settings?.allowOrderModification === false &&
-      ctx.user.role !== 'restaurant_admin'
+      ctx.user.role !== 'restaurant_admin' &&
+      ctx.user.role !== 'super_admin'
     ) {
       throw new ApiError(
         403,

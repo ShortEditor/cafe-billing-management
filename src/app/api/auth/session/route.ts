@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAdminAuth, getAdminDb } from '@/lib/firebase/admin';
 import { extractBearerToken, handleApiError, ApiError } from '@/lib/server/auth';
 import { validateRestaurantOperationalAccess } from '@/lib/domain/lifecycle';
+import { DEFAULT_RESTAURANT_ID } from '@/lib/constants';
 import type { Restaurant, UserProfile } from '@/types';
 
 export async function GET(request: NextRequest) {
@@ -25,13 +26,20 @@ export async function GET(request: NextRequest) {
     }
 
     const user = userSnap.data() as UserProfile;
+    const resolvedRestaurantId =
+      user.restaurantId ||
+      (user.role === 'super_admin' ? DEFAULT_RESTAURANT_ID : null);
+    if (user.role === 'super_admin' && !user.restaurantId) {
+      user.restaurantId = resolvedRestaurantId;
+    }
+
     let restaurant: Restaurant | null = null;
     let operationalAccess: ReturnType<typeof validateRestaurantOperationalAccess> = {
       allowed: true,
     };
 
-    if (user.restaurantId) {
-      const restSnap = await db.collection('restaurants').doc(user.restaurantId).get();
+    if (resolvedRestaurantId) {
+      const restSnap = await db.collection('restaurants').doc(resolvedRestaurantId).get();
       if (restSnap.exists) {
         restaurant = restSnap.data() as Restaurant;
         operationalAccess = validateRestaurantOperationalAccess(restaurant);

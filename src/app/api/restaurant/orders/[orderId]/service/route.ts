@@ -12,7 +12,7 @@ export async function PATCH(
 ) {
   try {
     const ctx = await requireAuthContext(request, {
-      allowedRoles: ['restaurant_admin', 'captain'],
+      allowedRoles: ['super_admin', 'restaurant_admin', 'captain'],
       requireOperationalRestaurant: true,
     });
     const restaurantId = ctx.user.restaurantId!;
@@ -49,7 +49,11 @@ export async function PATCH(
         let targetUid = ctx.uid;
         let targetName = ctx.user.name;
 
-        if (captainUid && captainUid !== ctx.uid && ctx.user.role === 'restaurant_admin') {
+        if (
+          captainUid &&
+          captainUid !== ctx.uid &&
+          (ctx.user.role === 'restaurant_admin' || ctx.user.role === 'super_admin')
+        ) {
           const staffSnap = await tx.get(restRef.collection('staff').doc(captainUid));
           if (staffSnap.exists) {
             targetUid = captainUid;

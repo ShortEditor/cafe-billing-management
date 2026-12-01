@@ -78,7 +78,7 @@ export default function StaffManagementPage() {
   const staffList = data?.staff ?? [];
 
   return (
-    <RoleGuard allowedRoles={['restaurant_admin']}>
+    <RoleGuard allowedRoles={['super_admin', 'restaurant_admin']}>
       <AppShell title="Staff Management">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between">

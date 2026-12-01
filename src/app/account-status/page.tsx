@@ -35,8 +35,13 @@ export default function AccountStatusPage() {
   }
 
   async function handleSignOut() {
+    const role = user?.role;
     await signOut();
-    router.replace('/login');
+    if (role === 'super_admin') {
+      router.replace('/super-admin/login');
+    } else {
+      router.replace('/login');
+    }
   }
 
   const status = restaurant?.status ?? 'pending';

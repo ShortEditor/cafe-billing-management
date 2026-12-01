@@ -86,7 +86,7 @@ export default function RestaurantSettingsPage() {
   }
 
   return (
-    <RoleGuard allowedRoles={['restaurant_admin']}>
+    <RoleGuard allowedRoles={['super_admin', 'restaurant_admin']}>
       <AppShell title="Restaurant Profile & Settings">
         <div className="max-w-3xl space-y-6">
           <Card>

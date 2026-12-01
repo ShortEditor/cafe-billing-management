@@ -39,12 +39,9 @@ export default function HomePage() {
               CafeFlow
             </span>
           </div>
-          <div className="flex items-center gap-3">
-            <Button variant="ghost" asChild>
-              <Link href="/login">Sign In</Link>
-            </Button>
+          <div className="flex items-center gap-2.5">
             <Button asChild>
-              <Link href="/register">Register Restaurant</Link>
+              <Link href="/login">Staff Login</Link>
             </Button>
           </div>
         </div>
@@ -53,26 +50,22 @@ export default function HomePage() {
       <main className="mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-20">
         <div className="max-w-3xl">
           <span className="inline-flex items-center rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800">
-            Multi-Tenant Cafe & Restaurant Operating System
+            Cafe Operations, POS & Kitchen Management
           </span>
           <h1 className="mt-4 text-4xl font-bold tracking-tight text-stone-900 sm:text-5xl">
             Run POS, Kitchen Tickets, Billing, and Service in Real Time.
           </h1>
           <p className="mt-4 text-lg text-stone-600">
-            CafeFlow unifies multi-restaurant tenant isolation, fast counter POS,
-            immutable KOT amendments, live Kitchen Display Systems, Captain
-            delivery tracking, thermal receipt printing, and server-verified
-            analytics.
+            CafeFlow unifies counter POS, immutable KOT amendments, live Kitchen
+            Display Systems, Captain delivery tracking, thermal receipt printing,
+            staff management, and real-time analytics for your cafe.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <Button size="lg" asChild>
-              <Link href="/register">
-                Onboard Your Cafe
+              <Link href="/login">
+                Staff Sign In
                 <ArrowRight className="h-4 w-4" />
               </Link>
-            </Button>
-            <Button size="lg" variant="outline" asChild>
-              <Link href="/login">Staff & Admin Sign In</Link>
             </Button>
           </div>
         </div>
@@ -106,8 +99,8 @@ export default function HomePage() {
             },
             {
               icon: ShieldCheck,
-              title: 'Strict Tenant Isolation',
-              desc: 'Firebase Auth + Firestore Rules + Server Admin SDK verification with lifecycle expiry enforcement.',
+              title: 'Role-Based Staff Control',
+              desc: 'Dedicated access for Super Admin, Manager, Cashier, Kitchen Manager, and Captain.',
             },
           ].map((feat) => {
             const Icon = feat.icon;

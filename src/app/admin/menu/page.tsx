@@ -254,7 +254,7 @@ export default function MenuManagementPage() {
   }
 
   return (
-    <RoleGuard allowedRoles={['restaurant_admin']}>
+    <RoleGuard allowedRoles={['super_admin', 'restaurant_admin']}>
       <AppShell title="Menu & Categories">
         <Tabs defaultValue="items">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">

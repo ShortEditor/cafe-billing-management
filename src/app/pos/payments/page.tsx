@@ -15,7 +15,7 @@ export default function PaymentsHistoryPage() {
   const { data: payments } = useRealtimePayments(user?.restaurantId);
 
   return (
-    <RoleGuard allowedRoles={['restaurant_admin', 'cashier']}>
+    <RoleGuard allowedRoles={['super_admin', 'restaurant_admin', 'cashier']}>
       <AppShell title="Payments Ledger">
         <Card>
           <CardHeader>

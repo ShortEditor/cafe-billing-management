@@ -8,7 +8,7 @@ import type { Restaurant } from '@/types';
 export async function GET(request: NextRequest) {
   try {
     const ctx = await requireAuthContext(request, {
-      allowedRoles: ['restaurant_admin'],
+      allowedRoles: ['super_admin', 'restaurant_admin'],
       requireOperationalRestaurant: false,
     });
     return NextResponse.json({ restaurant: ctx.restaurant });
@@ -20,7 +20,7 @@ export async function GET(request: NextRequest) {
 export async function PATCH(request: NextRequest) {
   try {
     const ctx = await requireAuthContext(request, {
-      allowedRoles: ['restaurant_admin'],
+      allowedRoles: ['super_admin', 'restaurant_admin'],
       requireOperationalRestaurant: true,
     });
     const restaurantId = ctx.user.restaurantId!;

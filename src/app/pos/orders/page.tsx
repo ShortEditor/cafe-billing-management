@@ -147,7 +147,7 @@ export default function PosOrdersPage() {
   }
 
   return (
-    <RoleGuard allowedRoles={['restaurant_admin', 'cashier']}>
+    <RoleGuard allowedRoles={['super_admin', 'restaurant_admin', 'cashier']}>
       <AppShell title="Orders & Drafts">
         <Tabs defaultValue="active">
           <TabsList>

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminAuth, getAdminDb } from '@/lib/firebase/admin';
 import { validateRestaurantOperationalAccess } from '@/lib/domain/lifecycle';
+import { DEFAULT_RESTAURANT_ID } from '@/lib/constants';
 import type { Restaurant, UserProfile, UserRole } from '@/types';
 
 export class ApiError extends Error {
@@ -69,8 +70,15 @@ export async function requireAuthContext(
     );
   }
 
-  const targetRestaurantId = options.restaurantId ?? user.restaurantId;
+  const targetRestaurantId =
+    options.restaurantId ??
+    user.restaurantId ??
+    (user.role === 'super_admin' ? DEFAULT_RESTAURANT_ID : null);
   let restaurant: Restaurant | null = null;
+
+  if (user.role === 'super_admin' && !user.restaurantId && targetRestaurantId) {
+    user.restaurantId = targetRestaurantId;
+  }
 
   if (user.role !== 'super_admin') {
     if (!user.restaurantId) {

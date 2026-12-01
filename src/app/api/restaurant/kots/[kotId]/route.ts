@@ -13,7 +13,7 @@ export async function PATCH(
 ) {
   try {
     const ctx = await requireAuthContext(request, {
-      allowedRoles: ['restaurant_admin', 'kitchen_manager'],
+      allowedRoles: ['super_admin', 'restaurant_admin', 'kitchen_manager'],
       requireOperationalRestaurant: true,
     });
     const restaurantId = ctx.user.restaurantId!;

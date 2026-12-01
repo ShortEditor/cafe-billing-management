@@ -6,7 +6,7 @@ import type { AuditLog } from '@/types';
 export async function GET(request: NextRequest) {
   try {
     const ctx = await requireAuthContext(request, {
-      allowedRoles: ['restaurant_admin'],
+      allowedRoles: ['super_admin', 'restaurant_admin'],
       requireOperationalRestaurant: false,
     });
     const db = getAdminDb();

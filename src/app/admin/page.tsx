@@ -75,7 +75,7 @@ export default function RestaurantAdminDashboardPage() {
   const maxSales = Math.max(1, ...series.map((d) => d.sales));
 
   return (
-    <RoleGuard allowedRoles={['restaurant_admin']}>
+    <RoleGuard allowedRoles={['super_admin', 'restaurant_admin']}>
       <AppShell title="Restaurant Dashboard">
         <div className="space-y-6">
           {/* 6 KPI Cards */}

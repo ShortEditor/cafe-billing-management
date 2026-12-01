@@ -5,7 +5,7 @@ import { handleApiError, requireAuthContext } from '@/lib/server/auth';
 export async function PATCH(request: NextRequest) {
   try {
     const ctx = await requireAuthContext(request, {
-      allowedRoles: ['restaurant_admin', 'cashier', 'kitchen_manager', 'captain'],
+      allowedRoles: ['super_admin', 'restaurant_admin', 'cashier', 'kitchen_manager', 'captain'],
       requireOperationalRestaurant: false,
     });
     const restaurantId = ctx.user.restaurantId!;

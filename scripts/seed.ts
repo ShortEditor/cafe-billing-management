@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { getAdminAuth, getAdminDb } from '../src/lib/firebase/admin';
+import { DEFAULT_RESTAURANT_ID } from '../src/lib/constants';
 import type {
   MenuCategory,
   MenuItem,
@@ -37,33 +38,46 @@ function loadEnvFile(filename: string) {
 loadEnvFile('.env');
 loadEnvFile('.env.local');
 
+async function ensureAuthUser(
+  email: string,
+  password: string,
+  displayName: string
+) {
+  const auth = getAdminAuth();
+  const existing = await auth.getUserByEmail(email).catch(() => null);
+  if (existing) return existing;
+  return auth.createUser({ email, password, displayName });
+}
+
 async function seed() {
   const auth = getAdminAuth();
   const db = getAdminDb();
   const now = new Date().toISOString();
+  const cafeId = DEFAULT_RESTAURANT_ID;
 
+  // 1. Seed Super Admin (owns and manages the entire single cafe & staff)
   const superAdminEmail =
     process.env.SEED_SUPER_ADMIN_EMAIL || 'superadmin@cafeflow.app';
   const superAdminPassword =
     process.env.SEED_SUPER_ADMIN_PASSWORD || 'SuperAdmin@123';
 
-  let superUser = await auth.getUserByEmail(superAdminEmail).catch(() => null);
-  if (!superUser) {
-    superUser = await auth.createUser({
-      email: superAdminEmail,
-      password: superAdminPassword,
-      displayName: 'Platform Super Admin',
-    });
-  }
-  await auth.setCustomUserClaims(superUser.uid, { role: 'super_admin' });
+  const superUser = await ensureAuthUser(
+    superAdminEmail,
+    superAdminPassword,
+    'Cafe Super Admin'
+  );
+  await auth.setCustomUserClaims(superUser.uid, {
+    role: 'super_admin',
+    restaurantId: cafeId,
+  });
 
   const superProfile: UserProfile = {
     uid: superUser.uid,
-    name: 'Platform Super Admin',
+    name: 'Cafe Super Admin',
     email: superAdminEmail,
     phone: '+91 90000 00000',
     role: 'super_admin',
-    restaurantId: null,
+    restaurantId: cafeId,
     active: true,
     createdAt: now,
     updatedAt: now,
@@ -73,8 +87,8 @@ async function seed() {
   const platformSettings: PlatformSettings = {
     id: 'default',
     platformName: 'CafeFlow',
-    defaultTrialDays: 30,
-    autoApproveRestaurants: false,
+    defaultTrialDays: 3650,
+    autoApproveRestaurants: true,
     supportEmail: 'support@cafeflow.app',
     maintenanceMode: false,
     updatedAt: now,
@@ -84,28 +98,13 @@ async function seed() {
     .doc('default')
     .set(platformSettings, { merge: true });
 
-  const demoRestId = 'demo-roast-house';
-  const ownerEmail = 'owner@roasthouse.demo';
-  let ownerUser = await auth.getUserByEmail(ownerEmail).catch(() => null);
-  if (!ownerUser) {
-    ownerUser = await auth.createUser({
-      email: ownerEmail,
-      password: 'Password@123',
-      displayName: 'Maya Verma',
-    });
-  }
-  await auth.setCustomUserClaims(ownerUser.uid, {
-    role: 'restaurant_admin',
-    restaurantId: demoRestId,
-  });
-
-  const expiry = new Date(Date.now() + 90 * 86_400_000).toISOString();
+  // 2. Seed Single Cafe Document
   const restaurant: Restaurant = {
-    restaurantId: demoRestId,
+    restaurantId: cafeId,
     restaurantName: 'Roast House Cafe',
-    ownerUid: ownerUser.uid,
-    ownerName: 'Maya Verma',
-    email: ownerEmail,
+    ownerUid: superUser.uid,
+    ownerName: 'Cafe Super Admin',
+    email: superAdminEmail,
     phone: '+91 98765 43210',
     address: '100 Feet Road, Indiranagar, Bengaluru',
     logoUrl: null,
@@ -113,7 +112,7 @@ async function seed() {
     approved: true,
     rejectionReason: null,
     suspensionReason: null,
-    expiryDate: expiry,
+    expiryDate: null,
     settings: {
       currency: 'INR',
       defaultTaxRate: 5,
@@ -126,42 +125,79 @@ async function seed() {
     createdAt: now,
     updatedAt: now,
   };
+  const restRef = db.collection('restaurants').doc(cafeId);
+  await restRef.set(restaurant, { merge: true });
 
-  await db.collection('restaurants').doc(demoRestId).set(restaurant, { merge: true });
-  await db.collection('users').doc(ownerUser.uid).set(
+  // 3. Seed Staff Accounts (Manager, Cashier, Kitchen Manager, Captain)
+  const staffSeeds: Array<{
+    email: string;
+    password: string;
+    name: string;
+    phone: string;
+    role: StaffMember['role'];
+  }> = [
     {
-      uid: ownerUser.uid,
+      email: 'manager@cafeflow.app',
+      password: 'Staff@123',
       name: 'Maya Verma',
-      email: ownerEmail,
-      phone: '+91 98765 43210',
+      phone: '+91 98765 11111',
       role: 'restaurant_admin',
-      restaurantId: demoRestId,
+    },
+    {
+      email: 'cashier@cafeflow.app',
+      password: 'Staff@123',
+      name: 'Rohan Nair',
+      phone: '+91 98765 22222',
+      role: 'cashier',
+    },
+    {
+      email: 'kitchen@cafeflow.app',
+      password: 'Staff@123',
+      name: 'Chef Kabir',
+      phone: '+91 98765 33333',
+      role: 'kitchen_manager',
+    },
+    {
+      email: 'captain@cafeflow.app',
+      password: 'Staff@123',
+      name: 'Ananya Rao',
+      phone: '+91 98765 44444',
+      role: 'captain',
+    },
+  ];
+
+  for (const s of staffSeeds) {
+    const u = await ensureAuthUser(s.email, s.password, s.name);
+    await auth.setCustomUserClaims(u.uid, {
+      role: s.role,
+      restaurantId: cafeId,
+    });
+    const profile: UserProfile = {
+      uid: u.uid,
+      name: s.name,
+      email: s.email,
+      phone: s.phone,
+      role: s.role,
+      restaurantId: cafeId,
       active: true,
       createdAt: now,
       updatedAt: now,
-    } satisfies UserProfile,
-    { merge: true }
-  );
+    };
+    const staffDoc: StaffMember = {
+      uid: u.uid,
+      name: s.name,
+      email: s.email,
+      phone: s.phone,
+      role: s.role,
+      active: true,
+      createdAt: now,
+      updatedAt: now,
+    };
+    await db.collection('users').doc(u.uid).set(profile, { merge: true });
+    await restRef.collection('staff').doc(u.uid).set(staffDoc, { merge: true });
+  }
 
-  await db
-    .collection('restaurants')
-    .doc(demoRestId)
-    .collection('staff')
-    .doc(ownerUser.uid)
-    .set(
-      {
-        uid: ownerUser.uid,
-        name: 'Maya Verma',
-        email: ownerEmail,
-        phone: '+91 98765 43210',
-        role: 'restaurant_admin',
-        active: true,
-        createdAt: now,
-        updatedAt: now,
-      } satisfies StaffMember,
-      { merge: true }
-    );
-
+  // 4. Seed Menu Categories, Items & Tables
   const coffeeCat: MenuCategory = {
     categoryId: 'cat-coffee',
     name: 'Specialty Coffee',
@@ -181,7 +217,6 @@ async function seed() {
     updatedAt: now,
   };
 
-  const restRef = db.collection('restaurants').doc(demoRestId);
   await restRef.collection('menuCategories').doc(coffeeCat.categoryId).set(coffeeCat);
   await restRef.collection('menuCategories').doc(foodCat.categoryId).set(foodCat);
 
@@ -243,9 +278,12 @@ async function seed() {
     await restRef.collection('tables').doc(table.tableId).set(table);
   }
 
-  console.log('Seed completed successfully:');
-  console.log(`  Super Admin: ${superAdminEmail} / ${superAdminPassword}`);
-  console.log(`  Demo Owner:  ${ownerEmail} / Password@123`);
+  console.log('Seed completed successfully (Single Cafe Mode):');
+  console.log(`  Super Admin (/super-admin/login): ${superAdminEmail} / ${superAdminPassword}`);
+  console.log('  Staff Login (/login):');
+  for (const s of staffSeeds) {
+    console.log(`    ${s.role}: ${s.email} / ${s.password}`);
+  }
 }
 
 seed().catch((err) => {

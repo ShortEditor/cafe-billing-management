@@ -222,7 +222,7 @@ export default function PosTerminalPage() {
   }
 
   return (
-    <RoleGuard allowedRoles={['restaurant_admin', 'cashier']}>
+    <RoleGuard allowedRoles={['super_admin', 'restaurant_admin', 'cashier']}>
       <AppShell title="POS Terminal">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           {/* Left: Category Sidebar + Menu Grid */}

@@ -21,7 +21,6 @@ import {
   LogOut,
   Menu,
   X,
-  Building2,
   ClipboardList,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -42,10 +41,17 @@ function getNavItems(role: UserRole): NavItem[] {
     case 'super_admin':
       return [
         { label: 'Overview', href: '/super-admin', icon: LayoutDashboard },
-        { label: 'Restaurants', href: '/super-admin/restaurants', icon: Building2 },
-        { label: 'Platform Reports', href: '/super-admin/reports', icon: BarChart3 },
-        { label: 'Audit Logs', href: '/super-admin/audit-logs', icon: FileText },
-        { label: 'Settings', href: '/super-admin/settings', icon: Settings },
+        { label: 'Staff Management', href: '/admin/staff', icon: Users },
+        { label: 'Menu & Categories', href: '/admin/menu', icon: UtensilsCrossed },
+        { label: 'Tables', href: '/admin/tables', icon: Grid2x2 },
+        { label: 'POS Terminal', href: '/pos', icon: ShoppingBag },
+        { label: 'Kitchen (KDS)', href: '/kitchen', icon: ChefHat },
+        { label: 'Captain Service', href: '/captain', icon: Truck },
+        { label: 'Orders', href: '/admin/orders', icon: ClipboardList },
+        { label: 'Billing & Payments', href: '/pos/billing', icon: Receipt },
+        { label: 'Reports', href: '/admin/reports', icon: BarChart3 },
+        { label: 'Audit Logs', href: '/admin/audit-logs', icon: FileText },
+        { label: 'Cafe Settings', href: '/admin/settings', icon: Settings },
       ];
     case 'restaurant_admin':
       return [
@@ -99,8 +105,13 @@ export function AppShell({
   const navItems = getNavItems(user.role);
 
   async function handleLogout() {
+    const role = user?.role;
     await signOut();
-    router.push('/login');
+    if (role === 'super_admin') {
+      router.push('/super-admin/login');
+    } else {
+      router.push('/login');
+    }
   }
 
   return (
@@ -252,7 +263,7 @@ export function AppShell({
             {user.role === 'super_admin' && (
               <Badge variant="info" className="hidden sm:inline-flex gap-1">
                 <ShieldCheck className="h-3.5 w-3.5" />
-                Platform Admin
+                Super Admin
               </Badge>
             )}
             {user.restaurantId && <NotificationBell />}

@@ -8,7 +8,7 @@ import type { RestaurantTable } from '@/types';
 export async function GET(request: NextRequest) {
   try {
     const ctx = await requireAuthContext(request, {
-      allowedRoles: ['restaurant_admin', 'cashier', 'kitchen_manager', 'captain'],
+      allowedRoles: ['super_admin', 'restaurant_admin', 'cashier', 'kitchen_manager', 'captain'],
       requireOperationalRestaurant: true,
     });
     const db = getAdminDb();
@@ -29,7 +29,7 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const ctx = await requireAuthContext(request, {
-      allowedRoles: ['restaurant_admin'],
+      allowedRoles: ['super_admin', 'restaurant_admin'],
       requireOperationalRestaurant: true,
     });
     const restaurantId = ctx.user.restaurantId!;

@@ -65,7 +65,7 @@ export default function KitchenDisplayPage() {
   }
 
   return (
-    <RoleGuard allowedRoles={['restaurant_admin', 'kitchen_manager']}>
+    <RoleGuard allowedRoles={['super_admin', 'restaurant_admin', 'kitchen_manager']}>
       <AppShell title="Kitchen Display System (KDS)">
         <div className="space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3">

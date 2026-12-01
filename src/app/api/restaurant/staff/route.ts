@@ -9,7 +9,7 @@ import type { StaffMember, UserProfile } from '@/types';
 export async function GET(request: NextRequest) {
   try {
     const ctx = await requireAuthContext(request, {
-      allowedRoles: ['restaurant_admin'],
+      allowedRoles: ['super_admin', 'restaurant_admin'],
       requireOperationalRestaurant: false,
     });
     const restaurantId = ctx.user.restaurantId!;
@@ -33,7 +33,7 @@ export async function POST(request: NextRequest) {
   try {
     enforceRateLimit(request, 'create-staff', 20, 60_000);
     const ctx = await requireAuthContext(request, {
-      allowedRoles: ['restaurant_admin'],
+      allowedRoles: ['super_admin', 'restaurant_admin'],
       requireOperationalRestaurant: true,
     });
     const restaurantId = ctx.user.restaurantId!;

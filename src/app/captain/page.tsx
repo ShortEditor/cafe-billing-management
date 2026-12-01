@@ -146,7 +146,7 @@ export default function CaptainDashboardPage() {
   }
 
   return (
-    <RoleGuard allowedRoles={['restaurant_admin', 'captain']}>
+    <RoleGuard allowedRoles={['super_admin', 'restaurant_admin', 'captain']}>
       <AppShell title="Captain Service Dashboard">
         <div className="space-y-6">
           <div className="flex items-center justify-between">

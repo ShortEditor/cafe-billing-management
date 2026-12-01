@@ -12,6 +12,13 @@ interface RoleGuardProps {
   children: React.ReactNode;
 }
 
+function getLoginRouteForRoles(allowedRoles: UserRole[]): string {
+  if (allowedRoles.length === 1 && allowedRoles[0] === 'super_admin') {
+    return '/super-admin/login';
+  }
+  return '/login';
+}
+
 export function RoleGuard({
   allowedRoles,
   requireOperational = true,
@@ -24,7 +31,7 @@ export function RoleGuard({
     if (loading || !configured) return;
 
     if (!user) {
-      router.replace('/login');
+      router.replace(getLoginRouteForRoles(allowedRoles));
       return;
     }
 

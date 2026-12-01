@@ -9,7 +9,7 @@ import type { Bill, Order } from '@/types';
 export async function GET(request: NextRequest) {
   try {
     const ctx = await requireAuthContext(request, {
-      allowedRoles: ['restaurant_admin', 'cashier'],
+      allowedRoles: ['super_admin', 'restaurant_admin', 'cashier'],
       requireOperationalRestaurant: true,
     });
     const restaurantId = ctx.user.restaurantId!;
@@ -33,7 +33,7 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const ctx = await requireAuthContext(request, {
-      allowedRoles: ['restaurant_admin', 'cashier'],
+      allowedRoles: ['super_admin', 'restaurant_admin', 'cashier'],
       requireOperationalRestaurant: true,
     });
     const restaurantId = ctx.user.restaurantId!;
