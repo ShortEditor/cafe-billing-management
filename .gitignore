@@ -27,6 +27,7 @@ yarn-error.log*
 # Env files
 .env*
 !.env.example
+*firebase-adminsdk*.json
 
 # Vercel
 .vercel
