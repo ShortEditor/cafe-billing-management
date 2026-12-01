@@ -1,0 +1,47 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function userDoc() {
+      return firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isActiveUser() {
+      return isSignedIn()
+        && firestore.exists(/databases/(default)/documents/users/$(request.auth.uid))
+        && userDoc().active == true;
+    }
+
+    function isSuperAdmin() {
+      return isActiveUser() && userDoc().role == 'super_admin';
+    }
+
+    function isRestaurantAdmin(restaurantId) {
+      return isActiveUser()
+        && userDoc().restaurantId == restaurantId
+        && userDoc().role == 'restaurant_admin';
+    }
+
+    function belongsToRestaurant(restaurantId) {
+      return isActiveUser() && userDoc().restaurantId == restaurantId;
+    }
+
+    function isValidImageUpload() {
+      return request.resource != null
+        && request.resource.size <= 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/(jpeg|png|webp|gif)');
+    }
+
+    match /restaurant-assets/{restaurantId}/{folder}/{fileName} {
+      allow read: if isSuperAdmin() || belongsToRestaurant(restaurantId);
+      allow write: if folder in ['logo', 'menu', 'other']
+        && isValidImageUpload()
+        && (isSuperAdmin() || isRestaurantAdmin(restaurantId));
+      allow delete: if isSuperAdmin() || isRestaurantAdmin(restaurantId);
+    }
+  }
+}

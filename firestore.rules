@@ -1,0 +1,200 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function userExists() {
+      return isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function userDoc() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isActiveUser() {
+      return userExists() && userDoc().active == true;
+    }
+
+    function isSuperAdmin() {
+      return isActiveUser() && userDoc().role == 'super_admin';
+    }
+
+    function belongsToRestaurant(restaurantId) {
+      return isActiveUser() && userDoc().restaurantId == restaurantId;
+    }
+
+    function hasRole(role) {
+      return isActiveUser() && userDoc().role == role;
+    }
+
+    function hasAnyRole(roles) {
+      return isActiveUser() && userDoc().role in roles;
+    }
+
+    function restaurantExists(restaurantId) {
+      return exists(/databases/$(database)/documents/restaurants/$(restaurantId));
+    }
+
+    function restaurantDoc(restaurantId) {
+      return get(/databases/$(database)/documents/restaurants/$(restaurantId)).data;
+    }
+
+    function isRestaurantOperational(restaurantId) {
+      return restaurantExists(restaurantId)
+        && restaurantDoc(restaurantId).status == 'active'
+        && restaurantDoc(restaurantId).approved == true
+        && (
+          !('expiryDate' in restaurantDoc(restaurantId))
+          || restaurantDoc(restaurantId).expiryDate == null
+          || restaurantDoc(restaurantId).expiryDate > request.time
+        );
+    }
+
+    // Users collection: server-managed only for writes; users may read own profile,
+    // Restaurant Admin may read staff profiles within their own restaurant,
+    // Super Admin may read all.
+    match /users/{uid} {
+      allow read: if isSignedIn() && (
+        request.auth.uid == uid
+        || isSuperAdmin()
+        || (
+          isActiveUser()
+          && hasRole('restaurant_admin')
+          && resource.data.restaurantId != null
+          && resource.data.restaurantId == userDoc().restaurantId
+        )
+      );
+      allow create, update, delete: if false;
+    }
+
+    // Platform settings: Super Admin read only; server-managed writes.
+    match /platformSettings/{settingId} {
+      allow read: if isSuperAdmin();
+      allow create, update, delete: if false;
+    }
+
+    // Platform audit logs: Super Admin read only; immutable from client.
+    match /platformAuditLogs/{logId} {
+      allow read: if isSuperAdmin();
+      allow create, update, delete: if false;
+    }
+
+    // Restaurants root documents:
+    // Super Admin can read all; restaurant members can read their own restaurant profile/status.
+    // All mutations go through trusted backend Route Handlers using Firebase Admin SDK.
+    match /restaurants/{restaurantId} {
+      allow read: if isSuperAdmin() || belongsToRestaurant(restaurantId);
+      allow create, update, delete: if false;
+
+      // Staff subcollection
+      match /staff/{staffUid} {
+        allow read: if isSuperAdmin() || (
+          belongsToRestaurant(restaurantId)
+          && (
+            hasRole('restaurant_admin')
+            || (isRestaurantOperational(restaurantId) && hasAnyRole(['cashier', 'kitchen_manager', 'captain']))
+          )
+        );
+        allow create, update, delete: if false;
+      }
+
+      // Menu categories
+      match /menuCategories/{categoryId} {
+        allow read: if isSuperAdmin() || (
+          belongsToRestaurant(restaurantId)
+          && (hasRole('restaurant_admin') || isRestaurantOperational(restaurantId))
+        );
+        allow create, update, delete: if false;
+      }
+
+      // Menu items
+      match /menuItems/{itemId} {
+        allow read: if isSuperAdmin() || (
+          belongsToRestaurant(restaurantId)
+          && (hasRole('restaurant_admin') || isRestaurantOperational(restaurantId))
+        );
+        allow create, update, delete: if false;
+      }
+
+      // Tables
+      match /tables/{tableId} {
+        allow read: if isSuperAdmin() || (
+          belongsToRestaurant(restaurantId)
+          && (hasRole('restaurant_admin') || isRestaurantOperational(restaurantId))
+        );
+        allow create, update, delete: if false;
+      }
+
+      // Orders
+      match /orders/{orderId} {
+        allow read: if isSuperAdmin() || (
+          belongsToRestaurant(restaurantId)
+          && (
+            hasRole('restaurant_admin')
+            || (isRestaurantOperational(restaurantId) && hasAnyRole(['cashier', 'kitchen_manager', 'captain']))
+          )
+        );
+        allow create, update, delete: if false;
+      }
+
+      // Kitchen Order Tickets (KOTs)
+      match /kots/{kotId} {
+        allow read: if isSuperAdmin() || (
+          belongsToRestaurant(restaurantId)
+          && (
+            hasRole('restaurant_admin')
+            || (isRestaurantOperational(restaurantId) && hasAnyRole(['cashier', 'kitchen_manager', 'captain']))
+          )
+        );
+        allow create, update, delete: if false;
+      }
+
+      // Bills
+      match /bills/{billId} {
+        allow read: if isSuperAdmin() || (
+          belongsToRestaurant(restaurantId)
+          && (
+            hasRole('restaurant_admin')
+            || (isRestaurantOperational(restaurantId) && hasRole('cashier'))
+          )
+        );
+        allow create, update, delete: if false;
+      }
+
+      // Payments
+      match /payments/{paymentId} {
+        allow read: if isSuperAdmin() || (
+          belongsToRestaurant(restaurantId)
+          && (
+            hasRole('restaurant_admin')
+            || (isRestaurantOperational(restaurantId) && hasRole('cashier'))
+          )
+        );
+        allow create, update, delete: if false;
+      }
+
+      // Notifications: users read notifications targeted to them or broadcast ('all' / role-based) within their restaurant
+      match /notifications/{notificationId} {
+        allow read: if isSuperAdmin() || (
+          belongsToRestaurant(restaurantId)
+          && isRestaurantOperational(restaurantId)
+          && (
+            resource.data.recipientUid == request.auth.uid
+            || resource.data.recipientUid == 'all'
+            || resource.data.recipientRole == userDoc().role
+          )
+        );
+        allow create, update, delete: if false;
+      }
+
+      // Audit logs: Restaurant Admin & Super Admin read only; immutable from client.
+      match /auditLogs/{logId} {
+        allow read: if isSuperAdmin() || (belongsToRestaurant(restaurantId) && hasRole('restaurant_admin'));
+        allow create, update, delete: if false;
+      }
+    }
+  }
+}
