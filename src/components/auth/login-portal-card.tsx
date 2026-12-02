@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { Loader2, type LucideIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth, getDefaultRouteForRole } from '@/providers/auth-provider';
+import { apiFetch } from '@/lib/client/api';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -54,7 +55,13 @@ interface LoginPortalCardProps {
   emailPlaceholder?: string;
   allowGoogle?: boolean;
   allowGoogleRegistrationRedirect?: boolean;
+  autoRegisterGoogleAsCustomer?: boolean;
   showRegisterLink?: boolean;
+  registerLink?: {
+    prompt: string;
+    label: string;
+    href: string;
+  };
   alternateLink?: {
     prompt: string;
     label: string;
@@ -73,10 +80,12 @@ export function LoginPortalCard({
   emailPlaceholder = 'you@cafe.com',
   allowGoogle = true,
   allowGoogleRegistrationRedirect = false,
+  autoRegisterGoogleAsCustomer = false,
   showRegisterLink = false,
+  registerLink,
   alternateLink,
 }: LoginPortalCardProps) {
-  const { signIn, signInWithGoogle, signOut, configured } = useAuth();
+  const { signIn, signInWithGoogle, signOut, refreshSession, configured } = useAuth();
   const router = useRouter();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -121,13 +130,25 @@ export function LoginPortalCard({
     try {
       const result = await signInWithGoogle();
       if (result.needsRegistration) {
-        if (allowGoogleRegistrationRedirect) {
+        if (autoRegisterGoogleAsCustomer) {
+          await apiFetch('/api/auth/register-customer', {
+            method: 'POST',
+            body: JSON.stringify({
+              name: result.firebaseUser.displayName || 'Cafe Guest',
+              email: result.firebaseUser.email || '',
+              phone: result.firebaseUser.phoneNumber || '',
+            }),
+          });
+          await refreshSession();
+          toast.success('Welcome to CafeFlow!');
+          router.replace('/customer');
+        } else if (allowGoogleRegistrationRedirect) {
           toast.info('Complete your restaurant registration to continue.');
           router.replace('/register?mode=google');
         } else {
           await signOut();
           toast.error(
-            'No staff account found for this Google email. Ask your Restaurant Admin to add you.'
+            'No staff account found for this Google email. Ask your Super Admin to add you.'
           );
         }
         return;
@@ -244,6 +265,18 @@ export function LoginPortalCard({
                   className="font-medium text-amber-700 hover:underline"
                 >
                   Register your cafe
+                </Link>
+              </p>
+            )}
+
+            {registerLink && (
+              <p className="text-center text-xs text-stone-500">
+                {registerLink.prompt}{' '}
+                <Link
+                  href={registerLink.href}
+                  className="font-medium text-amber-700 hover:underline"
+                >
+                  {registerLink.label}
                 </Link>
               </p>
             )}

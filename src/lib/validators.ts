@@ -1,5 +1,12 @@
 import { z } from 'zod';
 
+export const registerCustomerSchema = z.object({
+  name: z.string().trim().min(2, 'Name is required').max(100),
+  email: z.string().trim().email('Valid email is required'),
+  phone: z.string().trim().max(20).optional().default(''),
+  password: z.string().min(6, 'Password must be at least 6 characters').max(128).optional(),
+});
+
 export const registerRestaurantSchema = z.object({
   restaurantName: z.string().trim().min(2, 'Restaurant name is required').max(120),
   ownerName: z.string().trim().min(2, 'Owner name is required').max(100),

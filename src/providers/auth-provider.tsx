@@ -65,6 +65,8 @@ export function getDefaultRouteForRole(
       return '/kitchen';
     case 'captain':
       return '/captain';
+    case 'customer':
+      return '/customer';
     default:
       return '/login';
   }

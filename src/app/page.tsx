@@ -40,8 +40,11 @@ export default function HomePage() {
             </span>
           </div>
           <div className="flex items-center gap-2.5">
-            <Button asChild>
+            <Button variant="outline" asChild>
               <Link href="/login">Staff Login</Link>
+            </Button>
+            <Button asChild>
+              <Link href="/customer/login">Customer Login</Link>
             </Button>
           </div>
         </div>
@@ -62,10 +65,13 @@ export default function HomePage() {
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <Button size="lg" asChild>
-              <Link href="/login">
-                Staff Sign In
+              <Link href="/customer/login">
+                Order Online / Customer Login
                 <ArrowRight className="h-4 w-4" />
               </Link>
+            </Button>
+            <Button size="lg" variant="outline" asChild>
+              <Link href="/login">Staff Sign In</Link>
             </Button>
           </div>
         </div>

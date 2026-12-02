@@ -3,7 +3,8 @@ export type UserRole =
   | 'restaurant_admin'
   | 'cashier'
   | 'kitchen_manager'
-  | 'captain';
+  | 'captain'
+  | 'customer';
 
 export const STAFF_ROLES: UserRole[] = [
   'restaurant_admin',
@@ -252,6 +253,7 @@ export interface Bill {
   orderId: string;
   orderNumber: string;
   billNumber: string;
+  customerUid?: string | null;
   tableNumber: number | null;
   tableName: string | null;
   orderType: OrderType;

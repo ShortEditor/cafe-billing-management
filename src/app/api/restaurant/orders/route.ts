@@ -14,31 +14,35 @@ import type { KOT, Order, RestaurantTable } from '@/types';
 export async function GET(request: NextRequest) {
   try {
     const ctx = await requireAuthContext(request, {
-      allowedRoles: ['super_admin', 'restaurant_admin', 'cashier', 'kitchen_manager', 'captain'],
+      allowedRoles: ['super_admin', 'restaurant_admin', 'cashier', 'kitchen_manager', 'captain', 'customer'],
       requireOperationalRestaurant: true,
     });
     const restaurantId = ctx.user.restaurantId!;
     const statusFilter = request.nextUrl.searchParams.get('status');
 
     const db = getAdminDb();
-    let query = db
+    const ordersCol = db
       .collection('restaurants')
       .doc(restaurantId)
-      .collection('orders')
-      .orderBy('createdAt', 'desc')
-      .limit(150);
+      .collection('orders');
 
-    if (statusFilter) {
-      query = db
-        .collection('restaurants')
-        .doc(restaurantId)
-        .collection('orders')
+    let snap;
+    if (ctx.user.role === 'customer') {
+      snap = await ordersCol
+        .where('createdBy', '==', ctx.uid)
+        .orderBy('createdAt', 'desc')
+        .limit(50)
+        .get();
+    } else if (statusFilter) {
+      snap = await ordersCol
         .where('orderStatus', '==', statusFilter)
         .orderBy('createdAt', 'desc')
-        .limit(150);
+        .limit(150)
+        .get();
+    } else {
+      snap = await ordersCol.orderBy('createdAt', 'desc').limit(150).get();
     }
 
-    const snap = await query.get();
     const orders = snap.docs.map((d) => d.data() as Order);
     return NextResponse.json({ orders });
   } catch (error) {
@@ -50,7 +54,7 @@ export async function POST(request: NextRequest) {
   try {
     enforceRateLimit(request, 'create-order', 60, 60_000);
     const ctx = await requireAuthContext(request, {
-      allowedRoles: ['super_admin', 'restaurant_admin', 'cashier'],
+      allowedRoles: ['super_admin', 'restaurant_admin', 'cashier', 'customer'],
       requireOperationalRestaurant: true,
     });
     const restaurantId = ctx.user.restaurantId!;
@@ -65,7 +69,13 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const input = parsed.data;
+    const rawInput = parsed.data;
+    const isCustomer = ctx.user.role === 'customer';
+    const input = {
+      ...rawInput,
+      isDraft: isCustomer ? false : rawInput.isDraft,
+      discount: isCustomer ? 0 : rawInput.discount,
+    };
     if (input.orderType === 'dine_in' && !input.tableId) {
       throw new ApiError(
         400,

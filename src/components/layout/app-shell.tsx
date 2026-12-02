@@ -83,6 +83,10 @@ function getNavItems(role: UserRole): NavItem[] {
       return [
         { label: 'Service & Delivery', href: '/captain', icon: Truck },
       ];
+    case 'customer':
+      return [
+        { label: 'Order Menu', href: '/customer', icon: ShoppingBag },
+      ];
     default:
       return [];
   }
@@ -109,6 +113,8 @@ export function AppShell({
     await signOut();
     if (role === 'super_admin') {
       router.push('/super-admin/login');
+    } else if (role === 'customer') {
+      router.push('/customer/login');
     } else {
       router.push('/login');
     }

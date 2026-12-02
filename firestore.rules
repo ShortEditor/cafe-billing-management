@@ -135,6 +135,7 @@ service cloud.firestore {
           && (
             hasRole('restaurant_admin')
             || (isRestaurantOperational(restaurantId) && hasAnyRole(['cashier', 'kitchen_manager', 'captain']))
+            || (isRestaurantOperational(restaurantId) && hasRole('customer') && resource.data.createdBy == request.auth.uid)
           )
         );
         allow create, update, delete: if false;
@@ -159,6 +160,7 @@ service cloud.firestore {
           && (
             hasRole('restaurant_admin')
             || (isRestaurantOperational(restaurantId) && hasRole('cashier'))
+            || (isRestaurantOperational(restaurantId) && hasRole('customer') && resource.data.customerUid == request.auth.uid)
           )
         );
         allow create, update, delete: if false;

@@ -197,6 +197,28 @@ async function seed() {
     await restRef.collection('staff').doc(u.uid).set(staffDoc, { merge: true });
   }
 
+  // 3b. Seed a demo Customer account
+  const custEmail = 'customer@cafeflow.app';
+  const custUser = await ensureAuthUser(custEmail, 'Customer@123', 'Aarav Guest');
+  await auth.setCustomUserClaims(custUser.uid, {
+    role: 'customer',
+    restaurantId: cafeId,
+  });
+  await db.collection('users').doc(custUser.uid).set(
+    {
+      uid: custUser.uid,
+      name: 'Aarav Guest',
+      email: custEmail,
+      phone: '+91 98765 55555',
+      role: 'customer',
+      restaurantId: cafeId,
+      active: true,
+      createdAt: now,
+      updatedAt: now,
+    } satisfies UserProfile,
+    { merge: true }
+  );
+
   // 4. Seed Menu Categories, Items & Tables
   const coffeeCat: MenuCategory = {
     categoryId: 'cat-coffee',
@@ -280,6 +302,7 @@ async function seed() {
 
   console.log('Seed completed successfully (Single Cafe Mode):');
   console.log(`  Super Admin (/super-admin/login): ${superAdminEmail} / ${superAdminPassword}`);
+  console.log(`  Customer (/customer/login): ${custEmail} / Customer@123`);
   console.log('  Staff Login (/login):');
   for (const s of staffSeeds) {
     console.log(`    ${s.role}: ${s.email} / ${s.password}`);

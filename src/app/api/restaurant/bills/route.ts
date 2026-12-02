@@ -9,19 +9,25 @@ import type { Bill, Order } from '@/types';
 export async function GET(request: NextRequest) {
   try {
     const ctx = await requireAuthContext(request, {
-      allowedRoles: ['super_admin', 'restaurant_admin', 'cashier'],
+      allowedRoles: ['super_admin', 'restaurant_admin', 'cashier', 'customer'],
       requireOperationalRestaurant: true,
     });
     const restaurantId = ctx.user.restaurantId!;
     const db = getAdminDb();
 
-    const snap = await db
+    const billsCol = db
       .collection('restaurants')
       .doc(restaurantId)
-      .collection('bills')
-      .orderBy('createdAt', 'desc')
-      .limit(150)
-      .get();
+      .collection('bills');
+
+    const snap =
+      ctx.user.role === 'customer'
+        ? await billsCol
+            .where('customerUid', '==', ctx.uid)
+            .orderBy('createdAt', 'desc')
+            .limit(50)
+            .get()
+        : await billsCol.orderBy('createdAt', 'desc').limit(150).get();
 
     const bills = snap.docs.map((d) => d.data() as Bill);
     return NextResponse.json({ bills });
@@ -100,6 +106,7 @@ export async function POST(request: NextRequest) {
         orderId: order.orderId,
         orderNumber: order.orderNumber,
         billNumber: generateSequenceCode('BILL'),
+        customerUid: order.createdBy,
         tableNumber: order.tableNumber,
         tableName: order.tableName,
         orderType: order.orderType,

@@ -16,6 +16,9 @@ function getLoginRouteForRoles(allowedRoles: UserRole[]): string {
   if (allowedRoles.length === 1 && allowedRoles[0] === 'super_admin') {
     return '/super-admin/login';
   }
+  if (allowedRoles.length === 1 && allowedRoles[0] === 'customer') {
+    return '/customer/login';
+  }
   return '/login';
 }
 
